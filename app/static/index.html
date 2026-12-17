@@ -395,6 +395,13 @@
     const el = document.getElementById('docList');
     try{
       const res = await fetch('/documents');
+      if(!res.ok){
+        // The API answered, so it is running — show its own explanation
+        // (e.g. database unreachable) rather than "backend not running".
+        const err = await res.json().catch(() => ({}));
+        el.innerHTML = `<p class="empty-note">${escapeHtml(err.detail || 'The server returned an error while loading documents.')}</p>`;
+        return;
+      }
       const docs = await res.json();
       if(!docs.length){
         el.innerHTML = '<p class="empty-note">No documents uploaded yet.</p>';

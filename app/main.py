@@ -10,8 +10,10 @@ a bug is in your retrieval logic or in the plumbing underneath it.
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import DBAPIError
 
 from app.core.config import settings
 from app.core.database import init_db
@@ -50,6 +52,26 @@ app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
 # Security headers on every response (see app/core/security.py).
 app.middleware("http")(security_headers_middleware)
+
+
+# An unreachable database (a paused Supabase project, a restart in
+# progress) is an expected operating condition for this deployment, not a
+# bug. Without this handler it surfaces as a bare plain-text 500, which
+# the demo UI can't parse and reports as "could not reach the API" even
+# though the API is up. Answer with a clean 503 and a message instead.
+# Connection failures reach us either wrapped (DBAPIError) or raw from
+# asyncpg's connect step (OSError: DNS failure, refused, timeout).
+@app.exception_handler(DBAPIError)
+@app.exception_handler(OSError)
+async def database_unavailable(request: Request, exc: Exception):
+    logger.error("Database unavailable on %s %s: %r", request.method, request.url.path, exc)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": "The database is currently unreachable (it may be paused "
+                      "or restarting). Try again in a minute."
+        },
+    )
 
 app.include_router(health.router)
 app.include_router(documents.router)
