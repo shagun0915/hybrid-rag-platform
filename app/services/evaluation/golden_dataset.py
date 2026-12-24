@@ -109,11 +109,14 @@ GOLDEN_DATASET = [
         "expected_answer_summary": "The answer should name the PolyU fingerprint database as what was used for evaluation.",
     },
     {
-        "id": "visa_visanet",
-        "question": "What network does Visa operate?",
-        "expected_source_document": "test.txt",
-        "expected_answer_keywords": ["VisaNet"],
-        "expected_answer_summary": "The answer should name VisaNet as the network Visa operates.",
+        "id": "design_doc_vamp",
+        "question": "What is the full form of VAMP?",
+        "expected_source_document": "Document.md",
+        # Replaces an early case that expected a throwaway test.txt no
+        # longer in the corpus, so it could never pass. This one is the
+        # acronym case study from ENGINEERING.md.
+        "expected_answer_keywords": ["Visa Acquirer Monitoring Program"],
+        "expected_answer_summary": "The answer should expand VAMP as the Visa Acquirer Monitoring Program.",
     },
     {
         "id": "negative_unanswerable",

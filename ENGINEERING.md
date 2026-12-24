@@ -163,7 +163,8 @@ consistently.
 **Latest full run (local configuration, `openai/gpt-oss-120b`):** 10 of 11
 passed with no cases failing to run; Recall@K 0.90, MRR 0.75, keyword
 coverage 0.85, judge pass rate 0.80. The one failure, `visa_visanet`,
-expects a `test.txt` that isn't in the current corpus. The judge also
+expected a `test.txt` that isn't in the current corpus, and has since been
+replaced with the VAMP acronym case (not yet part of a full run). The judge also
 rejected the SonarQube answer for adding Qualys, which is in the resume's
 tools list but not in the expected answer. The judge is the same model
 that writes the answers, so read its score with that in mind.
