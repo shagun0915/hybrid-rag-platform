@@ -28,6 +28,9 @@ address the question, given this context") is the standard stronger
 approach, and is the honest v2 upgrade path from here.
 """
 
+import re
+import unicodedata
+
 
 def recall_at_k(retrieved_filenames: list[str], expected_filename: str) -> bool:
     return expected_filename in retrieved_filenames
@@ -40,11 +43,34 @@ def reciprocal_rank(retrieved_filenames: list[str], expected_filename: str) -> f
     return 0.0
 
 
+# Typographic characters some models emit in place of their ASCII twins.
+# gpt-oss-120b, for one, writes "Dynamics 365" with a narrow no-break
+# space (U+202F), "hands-on" with a non-breaking hyphen (U+2011), and
+# "don't" with a curly apostrophe. A correct answer then fails a plain
+# substring match, which showed up as a keyword-coverage score of 0.0 on
+# an answer the LLM judge marked correct. Matching on normalized text
+# keeps the check about content, not about which glyphs a model prefers.
+_CHAR_FOLD = str.maketrans({
+    "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-",
+    "\u2014": "-", "\u2015": "-", "\u2212": "-",
+    "\u2018": "'", "\u2019": "'", "\u201b": "'",
+    "\u201c": '"', "\u201d": '"',
+})
+
+
+def normalize_for_match(text: str) -> str:
+    """Lowercase, fold compatibility characters (NFKC turns no-break and
+    narrow no-break spaces into plain spaces), fold typographic dashes
+    and quotes to ASCII, and collapse runs of whitespace."""
+    text = unicodedata.normalize("NFKC", text).translate(_CHAR_FOLD)
+    return re.sub(r"\s+", " ", text).lower().strip()
+
+
 def keyword_coverage(answer: str, expected_keywords: list[str]) -> float:
     if not expected_keywords:
         return 1.0
-    answer_lower = answer.lower()
-    found = sum(1 for kw in expected_keywords if kw.lower() in answer_lower)
+    answer_norm = normalize_for_match(answer)
+    found = sum(1 for kw in expected_keywords if normalize_for_match(kw) in answer_norm)
     return round(found / len(expected_keywords), 4)
 
 
@@ -67,5 +93,5 @@ def is_correct_abstention(answer: str) -> bool:
     """For the deliberate unanswerable case: did the system correctly say
     it doesn't know, rather than hallucinate an answer? Simple phrase
     matching — same honest limitation as keyword_coverage above."""
-    answer_lower = answer.lower()
-    return any(phrase in answer_lower for phrase in ABSTENTION_PHRASES)
+    answer_norm = normalize_for_match(answer)
+    return any(phrase in answer_norm for phrase in ABSTENTION_PHRASES)

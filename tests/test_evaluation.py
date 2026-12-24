@@ -82,3 +82,26 @@ def test_regression_no_information_phrasing_is_detected_as_abstention():
     # original ABSTENTION_PHRASES list didn't recognize.
     real_answer = "There is no information about the capital of France in the provided context excerpts."
     assert is_correct_abstention(real_answer) is True
+
+
+# --- typographic-character tolerance -------------------------------------
+# Regression for a real eval result: gpt-oss-120b wrote "Dynamics 365"
+# with a narrow no-break space (U+202F) and the keyword check scored a
+# correct answer 0.0.
+
+def test_keyword_coverage_tolerates_narrow_no_break_space():
+    answer = "Hands-on work with Microsoft Dynamics\u202f365 Customer Engagement."
+    assert keyword_coverage(answer, ["Dynamics 365"]) == 1.0
+
+
+def test_keyword_coverage_tolerates_non_breaking_hyphen():
+    assert keyword_coverage("a Rank\u20111 accuracy of 98.49%", ["rank-1"]) == 1.0
+
+
+def test_keyword_coverage_still_fails_when_keyword_really_absent():
+    assert keyword_coverage("Nothing relevant here\u202fat all", ["Dynamics 365"]) == 0.0
+
+
+def test_abstention_tolerates_curly_apostrophe():
+    from app.services.evaluation.metrics import is_correct_abstention
+    assert is_correct_abstention("I don\u2019t have enough information to answer.")

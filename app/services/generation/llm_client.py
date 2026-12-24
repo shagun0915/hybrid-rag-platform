@@ -12,6 +12,8 @@ to add a second caller (reformulation) today — it needed zero knowledge
 of provider details, just "give me text back."
 """
 
+import asyncio
+
 import httpx
 
 from app.core.config import settings
@@ -59,6 +61,38 @@ async def _call_ollama(system_prompt: str, user_message: str) -> str:
     data = response.json()
     return data["message"]["content"]
 
+# Longest Retry-After we will sit through inside a single request. Groq's
+# per-minute token window resets in seconds, so one short wait usually
+# turns a 429 into a success. A daily-quota 429 reports hours, and that
+# is surfaced to the caller instead of being waited out.
+MAX_AUTO_RETRY_WAIT_SECONDS = 10.0
+
+
+def retry_after_seconds(headers) -> float | None:
+    """Seconds from a Retry-After header, or None if absent/unparseable."""
+    raw = headers.get("retry-after")
+    if raw is None:
+        return None
+    try:
+        return max(0.0, float(raw))
+    except (TypeError, ValueError):
+        return None
+
+
+def describe_rate_limit(response_text: str, headers) -> str:
+    """Human-readable 429 explanation built from what the provider
+    actually said (which limit, which model, how long to wait), not a
+    hard-coded guess about the plan's limits."""
+    detail = response_text[:300]
+    try:
+        import json
+        detail = json.loads(response_text)["error"]["message"][:300]
+    except Exception:
+        pass
+    wait = retry_after_seconds(headers)
+    hint = f" Retry after ~{int(wait)}s." if wait is not None else ""
+    return f"Groq rate limit reached: {detail}{hint}"
+
 
 async def _call_groq(system_prompt: str, user_message: str) -> str:
     """Groq — cloud, genuinely free (no credit card, not a trial), and
@@ -89,12 +123,16 @@ async def _call_groq(system_prompt: str, user_message: str) -> str:
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:
             response = await client.post(url, headers=headers, json=payload)
+            if response.status_code == 429:
+                wait = retry_after_seconds(response.headers)
+                if wait is not None and wait <= MAX_AUTO_RETRY_WAIT_SECONDS:
+                    await asyncio.sleep(wait + 0.25)
+                    response = await client.post(url, headers=headers, json=payload)
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 429:
             raise GenerationError(
-                "Groq free-tier rate limit hit (30 requests/min, "
-                "14,400/day). Wait a moment and try again."
+                describe_rate_limit(exc.response.text, exc.response.headers)
             ) from exc
         raise GenerationError(
             f"Groq API call failed: {exc.response.status_code} — {exc.response.text[:200]}"
