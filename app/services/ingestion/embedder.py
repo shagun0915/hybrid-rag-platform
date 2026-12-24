@@ -35,7 +35,10 @@ def _get_model() -> TextEmbedding:
 
 def _embed_texts_sync(texts: list[str]) -> list[list[float]]:
     model = _get_model()
-    return [vector.tolist() for vector in model.embed(texts)]
+    # One text at a time. The default batch of 256 pads every chunk in a
+    # document into one large tensor; on an 11-chunk page that added about
+    # 240 MB, enough to get the 512 MB instance restarted.
+    return [vector.tolist() for vector in model.embed(texts, batch_size=1)]
 
 
 async def embed_texts(texts: list[str]) -> list[list[float]]:

@@ -57,7 +57,7 @@ async def query(request: QueryRequest, db: AsyncSession = Depends(get_db)):
     # triggered a real Render OOM restart on the free tier. See
     # app/core/concurrency.py.
     try:
-        async with limit_concurrency("query", settings.max_concurrent_queries):
+        async with limit_concurrency("heavy", settings.max_concurrent_heavy_requests):
             retrieval_result = await agentic_retrieve(db, request.question)
             chunks = retrieval_result["chunks"]
             answer = await generate_answer(request.question, chunks)

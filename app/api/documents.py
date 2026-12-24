@@ -44,7 +44,7 @@ async def upload_document(
         # before the response returns, so two uploads running at once
         # double the in-memory embedding work at the same moment. Same
         # OOM-prevention reasoning as /query — see app/core/concurrency.py.
-        async with limit_concurrency("upload", settings.max_concurrent_uploads):
+        async with limit_concurrency("heavy", settings.max_concurrent_heavy_requests):
             document = await ingest_document(
                 db, filename=file.filename, content_type=file.content_type, content=content
             )

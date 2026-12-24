@@ -22,7 +22,7 @@ Sized at 1 by default, deliberately: with one real CPU core, a second
 concurrent CPU-bound inference call doesn't add throughput anyway — the
 OS just time-slices between threads competing for the same core, which
 is worse for both requests' wall-clock time than running them one after
-another. Raise MAX_CONCURRENT_QUERIES/MAX_CONCURRENT_UPLOADS only if the
+another. Raise MAX_CONCURRENT_HEAVY_REQUESTS only if the
 instance is upgraded to more than one core.
 """
 

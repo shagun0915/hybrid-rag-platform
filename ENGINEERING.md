@@ -43,8 +43,7 @@ Every tunable lives in `.env` (copy from `.env.example`):
 | `ADMIN_TOKEN` | `""` (unset) | When set, `DELETE /documents/{id}` requires a matching `X-Admin-Token` header. Unset = open (fine for local dev) |
 | `RATE_LIMIT_QUERY_PER_MINUTE` | `20` | Per-IP cap on `/query` (LLM-backed — throttled to limit cost/DoS abuse) |
 | `RATE_LIMIT_UPLOAD_PER_MINUTE` | `5` | Per-IP cap on `/documents/upload` (embedding-inference-backed) |
-| `MAX_CONCURRENT_QUERIES` | `1` | How many `/query` requests run their pipeline at once, across *all* callers — not per-IP |
-| `MAX_CONCURRENT_UPLOADS` | `1` | Same, for `/documents/upload` |
+| `MAX_CONCURRENT_HEAVY_REQUESTS` | `1` | How many questions and uploads *combined* run at once, across all callers |
 
 ---
 
@@ -662,6 +661,7 @@ moving to the next:
 - **v2 follow-up (a real Render OOM restart, root-caused, not just noted)** — Render emailed that the instance "exceeded its memory limit" and auto-restarted. The per-IP rate limits added days earlier cap requests *per minute*, but don't cap *concurrent* ones — `/query` takes 20-40s on this tier, so several different visitors' requests routinely overlap in time while each individually stays under the per-minute cap, and each concurrent request holds its own embedded vectors, hybrid-search candidates, and cross-encoder buffers in memory at once. Fixed with a global `asyncio.Semaphore` (`MAX_CONCURRENT_QUERIES`/`MAX_CONCURRENT_UPLOADS`, default 1) wrapping the CPU/memory-heavy path in both endpoints — an extra request waits its turn instead of piling on more concurrent memory. Verified with real, timestamped instrumentation against a running server (not just the isolated primitive): three requests fired simultaneously showed a strict `acquire → hold → release → next acquires` sequence on one process, zero overlap. Sized at 1 deliberately, not arbitrarily — the free tier is one real CPU core, so a second concurrent CPU-bound inference call was only ever adding peak memory, never added throughput.
 
 - **v2 follow-up (eval rerun after a model change, three bugs found)** — Running the suite after moving to `openai/gpt-oss-120b` surfaced: keyword coverage failing on the model's typographic spaces and hyphens (fixed with Unicode normalisation), a hard-coded rate-limit message quoting the wrong limits (now reports the provider's own), and keyword search ANDing every query term so it often returned nothing (now ORs them). See Known Limitations.
+- **v2 follow-up (the second memory restart, measured this time)** — Uploading a set of documentation pages to the live site got the instance restarted again. The earlier fix (a cap on concurrent requests) had not measured memory. Measured locally: the app plus both models sat at about 480 MB after scoring five passages in one batch, and embedding an 11-chunk page in one batch peaked at 715 MB, on a 512 MB server. Scoring and embedding one item at a time brings the same work to 427 MB with no change in results. Uploads and questions also had separate caps, so one of each could run together; they now share one. These are ARM Docker measurements, so the live figures will differ somewhat.
 
 ---
 
