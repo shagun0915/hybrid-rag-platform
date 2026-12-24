@@ -160,6 +160,18 @@ failure produces. **Fixed** — the try/except now wraps the whole
 pipeline, so any LLM-related failure anywhere in `/query` behaves
 consistently.
 
+**Latest full run (local configuration, `openai/gpt-oss-120b`):** 10 of 11
+passed with no cases failing to run; Recall@K 0.90, MRR 0.75, keyword
+coverage 0.85, judge pass rate 0.80. The one failure, `visa_visanet`,
+expects a `test.txt` that isn't in the current corpus. The judge also
+rejected the SonarQube answer for adding Qualys, which is in the resume's
+tools list but not in the expected answer. The judge is the same model
+that writes the answers, so read its score with that in mind.
+
+**Running it on Groq's free tier:** this key allows 100 requests/day and
+8,000 tokens/minute for `gpt-oss-120b`. The default 15s pause between
+cases is too short for that; the run above used 40s.
+
 **Honest scope note:** 11 hand-verified questions, not the 100-300 a
 production suite would have — a deliberate choice for a solo one-week
 build. Every question is traced to content this system has already
@@ -289,6 +301,26 @@ reranker-vocabulary-mismatch weakness from the original SonarQube
 finding above, or the generation-side precision/attribution weakness
 documented below — those are different layers of the pipeline with
 different causes, and query expansion alone doesn't touch either.
+
+#### Later finding: the lexical half of hybrid search was returning nothing
+
+Everything above explains the paraphrase gap through chunking, corpus
+imbalance and the reranker. That explanation was incomplete.
+`keyword_search.py` used `plainto_tsquery`, which **ANDs** every term, so
+a natural-language question only matched a chunk containing all of its
+words. For *"How much annual revenue does the VERC platform enable?"* it
+returned zero rows, so hybrid search was running on vectors alone, and the
+one chunk with the answer (`$3.5B`) never reached the LLM.
+
+**Fix:** OR the same lexemes and let `ts_rank` order by coverage. An A/B
+with no LLM calls (expansion off, one attempt) over the golden questions
+showed the answer-bearing chunk reaching the model in **9 of 10** cases,
+up from 7, with no regressions. Both the revenue question and the original
+SonarQube paraphrase were among the fixes.
+
+The lesson: a component that fails by returning *nothing* is invisible in a
+fused ranking. Document-level Recall@K hid it too, because another chunk
+from the right document still counted as a hit.
 
 ### Small local LLM shows real answer variance between identical runs
 
@@ -615,6 +647,8 @@ moving to the next:
 - **v2 follow-up (abuse controls — the security pass, scoped to what actually applies)** — Ran a portfolio security checklist against the codebase and found most of it was written for a different shape of app (user accounts, custom auth, payments — none of which this has). The real exposure for an intentionally-unauthenticated public demo is **cost and DoS abuse**, not data theft, so the controls target that: per-IP rate limits on the two endpoints that cost money or CPU when hammered (`/query` → LLM calls, `/documents/upload` → embedding inference), a hand-rolled in-memory fixed-window limiter rather than a Redis/slowapi setup the single free-tier instance doesn't need; an optional `ADMIN_TOKEN` gating the one destructive operation (`DELETE /documents/{id}`), off by default so local dev and the offline test suite are unaffected; and security headers on every response (HSTS, `X-Frame-Options: DENY`, `nosniff`, a CSP scoped to what `/ui` and `/docs` actually load). Verified end-to-end against a local Docker build: the 21st query in a minute returns `429`, `DELETE` returns `401` without a valid token, and both HTML surfaces render with no CSP violations. Honest scope note: prompt injection via a malicious uploaded document is still not defended against — low impact for a single-user demo, real scope for production, documented rather than silently skipped. A useful side effect: the `/query` rate limit also shields the free-tier instance from the exact burst overload that was causing intermittent `502`s.
 - **v2 follow-up (Supabase RLS lint)** — Supabase's own database linter flagged `public.documents` and `public.chunks` as `rls_disabled_in_public` (ERROR level). The app never queries through Supabase's PostgREST API — it talks to Postgres directly over `DATABASE_URL` — but Supabase still exposes every `public`-schema table over that API regardless, so the finding was real: nothing stopped a caller with the project's `anon` key from hitting the REST endpoint directly, bypassing the app's rate limits and admin-token gate entirely. Fixed with `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` and zero policies on both tables — verified this doesn't touch the app itself, since the direct connection uses the table-owning role and table owners bypass RLS unless `FORCE ROW LEVEL SECURITY` is also set (it isn't). Confirmed live: `/health/ready` and a real `/query` both still worked immediately after.
 - **v2 follow-up (a real Render OOM restart, root-caused, not just noted)** — Render emailed that the instance "exceeded its memory limit" and auto-restarted. The per-IP rate limits added days earlier cap requests *per minute*, but don't cap *concurrent* ones — `/query` takes 20-40s on this tier, so several different visitors' requests routinely overlap in time while each individually stays under the per-minute cap, and each concurrent request holds its own embedded vectors, hybrid-search candidates, and cross-encoder buffers in memory at once. Fixed with a global `asyncio.Semaphore` (`MAX_CONCURRENT_QUERIES`/`MAX_CONCURRENT_UPLOADS`, default 1) wrapping the CPU/memory-heavy path in both endpoints — an extra request waits its turn instead of piling on more concurrent memory. Verified with real, timestamped instrumentation against a running server (not just the isolated primitive): three requests fired simultaneously showed a strict `acquire → hold → release → next acquires` sequence on one process, zero overlap. Sized at 1 deliberately, not arbitrarily — the free tier is one real CPU core, so a second concurrent CPU-bound inference call was only ever adding peak memory, never added throughput.
+
+- **v2 follow-up (eval rerun after a model change, three bugs found)** — Running the suite after moving to `openai/gpt-oss-120b` surfaced: keyword coverage failing on the model's typographic spaces and hyphens (fixed with Unicode normalisation), a hard-coded rate-limit message quoting the wrong limits (now reports the provider's own), and keyword search ANDing every query term so it often returned nothing (now ORs them). See Known Limitations.
 
 ---
 

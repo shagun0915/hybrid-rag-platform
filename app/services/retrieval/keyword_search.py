@@ -25,7 +25,8 @@ GIN-indexed tsvector column would be. Fine for a project at this stage;
 worth flagging as a known scaling limitation, not a hidden one.
 """
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, cast, Text
+from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.document import Chunk, Document
@@ -33,7 +34,20 @@ from app.models.document import Chunk, Document
 
 async def keyword_search(db: AsyncSession, query_text: str, top_k: int) -> list[dict]:
     tsvector = func.to_tsvector("english", Chunk.content)
-    tsquery = func.plainto_tsquery("english", query_text)
+    # plainto_tsquery ANDs every term, so a natural-language question only
+    # matches a chunk that contains ALL of its words ("much", "enable",
+    # ...). Measured on the live corpus, "How much annual revenue does the
+    # VERC platform enable?" returned zero lexical hits, so the lexical
+    # half of hybrid search contributed nothing, and the one chunk holding
+    # the answer was never retrieved. Re-joining the same lexemes with OR
+    # makes any shared term a match; ts_rank then orders chunks by how
+    # much of the query they cover, which is the job of a ranker anyway.
+    tsquery = cast(
+        func.replace(
+            cast(func.plainto_tsquery("english", query_text), Text), "&", "|"
+        ),
+        TSQUERY,
+    )
     rank = func.ts_rank(tsvector, tsquery).label("rank")
 
     stmt = (

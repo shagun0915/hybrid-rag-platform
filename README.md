@@ -112,7 +112,7 @@ Found by actually running the system and evaluation suite, not predicted
 in advance. Full case studies with real before/after numbers in
 [ENGINEERING.md](ENGINEERING.md#known-limitations).
 
-- Retrieval is strong on literal terms, measurably weaker on paraphrases — root-caused across two real runs and two separate bugs, partially fixed with query expansion
+- Retrieval was measurably weaker on paraphrases than on literal terms. Chunking and query expansion helped; a later eval found a bigger cause, keyword search requiring *every* query word to match, so it returned nothing for many natural-language questions (fixed)
 - A small local LLM (Ollama) shows real answer variance between identical runs — confirmed via a direct A/B against a larger cloud model
 - A generation-side precision/attribution weakness, independent of retrieval quality — isolated with a pipeline-free test against the model directly
 - Query reformulation needed grounding in the actual corpus to stop it guessing wrong domains for ambiguous terms — found, fixed, verified live
@@ -208,8 +208,12 @@ docker compose exec api python -m app.services.evaluation.run_eval
 ```
 
 **Metrics:** Recall@K, MRR, keyword coverage, LLM-as-judge (a second,
-independent LLM call assessing semantic correctness), and
-correct-abstention rate. The judge caught a real scoring gap on its
+separate LLM call assessing semantic correctness, using the same model as
+the answerer), and correct-abstention rate.
+
+**Latest full run (local configuration):** 10 of 11 cases passed, document
+Recall@K 0.90, keyword coverage 0.85, judge pass rate 0.80. The live demo
+runs a leaner config, so these numbers don't describe it directly. The judge caught a real scoring gap on its
 first live run — a technically keyword-complete answer that was actually
 substantively thin. Full methodology, including a wrong theory caught
 and corrected mid-investigation, in
