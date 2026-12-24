@@ -30,10 +30,15 @@ async def expanded_hybrid_search(db, question: str, top_k: int) -> dict:
 
     per_variant = []
     ranked_lists = []
+    literal_trace: dict = {}
 
     for query_text in queries:
         [query_vector] = await embed_texts([query_text])
-        candidates = await hybrid_search(db, query_text, query_vector, top_k=top_k)
+        # Keep the per-method lists for the question as asked (first query).
+        candidates = await hybrid_search(
+            db, query_text, query_vector, top_k=top_k,
+            trace=literal_trace if not per_variant else None,
+        )
         per_variant.append({"query": query_text, "candidates_found": len(candidates)})
         ranked_lists.append(candidates)
 
@@ -46,4 +51,6 @@ async def expanded_hybrid_search(db, question: str, top_k: int) -> dict:
         "candidates": fused[:top_k],
         "queries_used": queries,
         "per_variant": per_variant,
+        "vector_results": literal_trace.get("vector", []),
+        "keyword_results": literal_trace.get("keyword", []),
     }

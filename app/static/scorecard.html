@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hybrid RAG Platform — Scorecard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+<style>
+  .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+  @media (max-width:640px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .tile b{display:block;font:600 28px var(--display)}
+  .tile span{font:11.5px var(--mono);color:var(--faint)}
+  .row{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr) 120px;gap:12px;align-items:center;padding:7px 0;font-size:13.5px}
+  @media (max-width:640px){.row{grid-template-columns:1fr 100px}.row .track{grid-column:1/-1;order:3}}
+  .track{height:14px;background:var(--sunken);border-radius:7px;overflow:hidden}
+  .track i{display:block;height:100%;background:var(--faint);border-radius:7px;animation:grow .7s ease both}
+  .row.best .track i{background:var(--teal)}.row.old .track i{background:var(--red)}
+  @keyframes grow{from{width:0}}
+  .val{font:12px var(--mono);color:var(--soft);text-align:right}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center}
+  th{font:500 10.5px var(--mono);text-transform:uppercase;color:var(--faint)}
+  td:first-child,th:first-child{text-align:left;min-width:220px}
+  .yes{background:var(--teal-soft);color:var(--teal);font-weight:600}
+  .no{background:var(--red-soft);color:var(--red)}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>Hybrid RAG Platform</h1>
+  <nav>
+    <a href="index.html">Demo</a>
+    <a href="scorecard.html" aria-current="page">Scorecard</a>
+    <a href="https://github.com/shagun0915/hybrid-rag-platform" target="_blank" rel="noopener">Source ↗</a>
+    <button id="themeBtn" type="button">Light / dark</button>
+  </nav>
+</div></header>
+<main class="wrap">
+  <div id="content"><p class="note">Loading results…</p></div>
+</main>
+<script>
+const content = document.getElementById('content');
+const mark = (ok, text) => ok === null || ok === undefined ? '<td>—</td>' : `<td class="${ok ? 'yes' : 'no'}">${text ?? (ok ? 'yes' : 'no')}</td>`;
+const day = stamp => { const m = /^(\d{4})(\d{2})(\d{2})/.exec(String(stamp || '').replace(/-/g, '')); return m ? `${m[1]}-${m[2]}-${m[3]}` : 'unknown date'; };
+
+function comparison(c){
+  if(!c) return '';
+  const best = Math.max(...c.methods.map(m => m.found));
+  const keys = c.methods.map(m => m.key);
+  return `<section class="panel">
+    <h2>What does each search layer earn?</h2>
+    <p class="sub">Share of test questions where a chunk holding the answer reaches the top ${c.top_n}. No language model involved.
+      Measured ${day(c.timestamp)} on a local test corpus of ${c.chunks_in_corpus} chunks.</p>
+    ${c.methods.map(m => `<div class="row ${m.key === 'keyword_all_words' ? 'old' : m.found === best ? 'best' : ''}">
+      <span>${escapeHtml(m.label)}</span>
+      <span class="track"><i style="width:${m.total ? m.found / m.total * 100 : 0}%"></i></span>
+      <span class="val">${m.found}/${m.total} · MRR ${m.mrr.toFixed(2)}</span></div>`).join('')}
+    <p class="note">MRR rewards putting the answer nearer the top (1.00 = always first). The red bar is an earlier bug: keyword search required every word of a question to match.</p>
+    <div class="scroll"><table>
+      <tr><th>Question (rank of first answer chunk)</th>${c.methods.map(m => `<th>${escapeHtml(m.label.replace(/ \(.*\)/, ''))}${m.key === 'keyword_all_words' ? ' (old)' : ''}</th>`).join('')}</tr>
+      ${c.questions.map(q => `<tr><td>${escapeHtml(q.question)}</td>${keys.map(k => mark(!!q.ranks[k], q.ranks[k] ? '#' + q.ranks[k] : 'miss')).join('')}</tr>`).join('')}
+    </table></div>
+  </section>`;
+}
+
+function latestRun(run){
+  if(!run) return '<section class="panel"><p class="note">No evaluation run saved yet.</p></section>';
+  return `<section class="panel">
+    <h2>Latest end-to-end run</h2>
+    <p class="sub">${day(run.timestamp)} · full pipeline including answer generation, local configuration. The live demo runs a leaner one.
+      The judge is a second call to the same model that writes the answers.</p>
+    <div class="scroll"><table>
+      <tr><th>Case</th><th>Passed</th><th>Document found</th><th>Keywords</th><th>Judge</th><th>Attempts</th></tr>
+      ${run.cases.map(c => `<tr><td>${escapeHtml(c.question || c.id)}</td>${c.failed_to_run ? '<td colspan="5" class="no">did not run</td>' :
+        mark(c.passed) + mark(c.retrieval_recall) +
+        `<td>${typeof c.keyword_coverage === 'number' ? Math.round(c.keyword_coverage * 100) + '%' : '—'}</td>` +
+        mark(c.llm_judge_correct) + `<td>${c.num_retrieval_attempts ?? '—'}</td>`}</tr>`).join('')}
+    </table></div>
+  </section>`;
+}
+
+(async () => {
+  try{
+    const res = await fetch('/evaluation');
+    if(!res.ok) throw new Error();
+    const {latest_run: run, retrieval_comparison: c} = await res.json();
+    const best = c && c.methods.find(m => m.key === 'hybrid_rerank');
+    const judged = run ? run.cases.filter(x => typeof x.llm_judge_correct === 'boolean') : [];
+    const tile = (value, label) => `<div class="tile"><b>${value}</b><span>${label}</span></div>`;
+    content.innerHTML = `<div class="tiles">
+      ${run ? tile(`${run.passed}/${run.completed}`, 'test cases passed') : ''}
+      ${judged.length ? tile(`${judged.filter(x => x.llm_judge_correct).length}/${judged.length}`, 'approved by LLM judge') : ''}
+      ${best ? tile(`${best.found}/${best.total}`, 'answer found, full search') : ''}
+      ${best ? tile(best.mrr.toFixed(2), 'mean reciprocal rank') : ''}
+    </div>${comparison(c)}${latestRun(run)}`;
+  }catch(_){ content.innerHTML = '<div class="error">Could not load the results.</div>'; }
+})();
+</script>
+</body>
+</html>

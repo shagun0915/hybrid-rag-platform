@@ -23,6 +23,7 @@ from app.core.config import settings
 from app.core.concurrency import limit_concurrency
 from app.core.database import get_db
 from app.core.rate_limit import rate_limit
+from app.core.redact import redact_contacts
 from app.services.retrieval.agentic_retrieval import agentic_retrieve
 from app.services.generation.answer import generate_answer, MissingAPIKeyError
 
@@ -31,6 +32,11 @@ router = APIRouter(prefix="/query", tags=["query"])
 
 class QueryRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=2000)
+
+
+def _preview(content: str) -> str:
+    text = redact_contacts(content)
+    return text[:200] + ("..." if len(text) > 200 else "")
 
 
 @router.post("", dependencies=[Depends(rate_limit("query", settings.rate_limit_query_per_minute))])
@@ -68,7 +74,10 @@ async def query(request: QueryRequest, db: AsyncSession = Depends(get_db)):
                 "filename": c["filename"],
                 "chunk_index": c["chunk_index"],
                 "rerank_score": c.get("rerank_score"),
-                "content_preview": c["content"][:200] + ("..." if len(c["content"]) > 200 else ""),
+                "content_preview": _preview(c["content"]),
+                # The full excerpt, so the UI can show exactly what a
+                # citation points at.
+                "content": redact_contacts(c["content"])[:6000],
             }
             for c in chunks
         ],

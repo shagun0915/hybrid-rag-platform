@@ -54,7 +54,16 @@ def reciprocal_rank_fusion(
     return results
 
 
-async def hybrid_search(db, query_text: str, query_embedding: list[float], top_k: int) -> list[dict]:
+def _compact(results: list[dict], limit: int = 8) -> list[dict]:
+    return [
+        {"filename": r["filename"], "chunk_index": r["chunk_index"]}
+        for r in results[:limit]
+    ]
+
+
+async def hybrid_search(
+    db, query_text: str, query_embedding: list[float], top_k: int, trace: dict | None = None
+) -> list[dict]:
     # Overfetch each individual list before fusing — a chunk that's
     # borderline-relevant in both vector and keyword search can still
     # rank highly once fused, even if it wasn't in either list's top few.
@@ -66,4 +75,15 @@ async def hybrid_search(db, query_text: str, query_embedding: list[float], top_k
     fused = reciprocal_rank_fusion(
         [vector_results, keyword_results], k=settings.rrf_k
     )
+    # Remember where each chunk ranked in each list, so the demo UI can
+    # show what each half of hybrid search contributed.
+    v_rank = {r["chunk_id"]: i for i, r in enumerate(vector_results, start=1)}
+    k_rank = {r["chunk_id"]: i for i, r in enumerate(keyword_results, start=1)}
+    for chunk in fused:
+        chunk["vector_rank"] = v_rank.get(chunk["chunk_id"])
+        chunk["keyword_rank"] = k_rank.get(chunk["chunk_id"])
+    if trace is not None:
+        trace["vector"] = _compact(vector_results)
+        trace["keyword"] = _compact(keyword_results)
+
     return fused[:top_k]

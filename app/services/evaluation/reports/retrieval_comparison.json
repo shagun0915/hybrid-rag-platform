@@ -1,0 +1,356 @@
+{
+  "timestamp": "2026-12-24T13:21:46+00:00",
+  "top_n": 5,
+  "chunks_in_corpus": 152,
+  "methods": [
+    {
+      "key": "keyword_all_words",
+      "label": "Keyword, every word required (old)",
+      "found": 1,
+      "total": 26,
+      "mrr": 0.038
+    },
+    {
+      "key": "keyword",
+      "label": "Keyword",
+      "found": 19,
+      "total": 26,
+      "mrr": 0.542
+    },
+    {
+      "key": "vector",
+      "label": "Vector",
+      "found": 18,
+      "total": 26,
+      "mrr": 0.5
+    },
+    {
+      "key": "hybrid",
+      "label": "Hybrid (vector + keyword)",
+      "found": 22,
+      "total": 26,
+      "mrr": 0.566
+    },
+    {
+      "key": "hybrid_rerank",
+      "label": "Hybrid + reranking",
+      "found": 22,
+      "total": 26,
+      "mrr": 0.607
+    }
+  ],
+  "questions": [
+    {
+      "id": "rank_weights",
+      "category": "exact",
+      "question": "What default weights does ts_rank use for the D, C, B and A labels?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid_rerank": 2
+      }
+    },
+    {
+      "id": "ef_search_default",
+      "category": "exact",
+      "question": "What is the default size of the candidate list for an HNSW search in pgvector?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid_rerank": 1
+      }
+    },
+    {
+      "id": "hnsw_max_dims",
+      "category": "exact",
+      "question": "Up to how many dimensions can a `vector` column have to be indexed with HNSW?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 3,
+        "vector": 1,
+        "hybrid": 2,
+        "hybrid_rerank": 2
+      }
+    },
+    {
+      "id": "hnsw_m_default",
+      "category": "exact",
+      "question": "How many connections per layer does a pgvector HNSW index allow by default?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 1,
+        "vector": 2,
+        "hybrid": 1,
+        "hybrid_rerank": 2
+      }
+    },
+    {
+      "id": "xid_wraparound",
+      "category": "exact",
+      "question": "How often must every table be vacuumed to avoid transaction ID wraparound problems?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 1,
+        "vector": null,
+        "hybrid": 5,
+        "hybrid_rerank": 2
+      }
+    },
+    {
+      "id": "score_range",
+      "category": "exact",
+      "question": "What range does a cross-encoder's relevance score fall in?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid_rerank": 1
+      }
+    },
+    {
+      "id": "llama2_vocab",
+      "category": "exact",
+      "question": "How large is Llama 2's token vocabulary?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid_rerank": 1
+      }
+    },
+    {
+      "id": "agency_router",
+      "category": "exact",
+      "question": "In the spectrum of agency, what is it called when an agent's output decides basic control flow?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid_rerank": 1
+      }
+    },
+    {
+      "id": "all_words_query",
+      "category": "paraphrase",
+      "question": "Which function turns plain text into a search that insists on every remaining word being present?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": null,
+        "vector": 2,
+        "hybrid": null,
+        "hybrid_rerank": null
+      }
+    },
+    {
+      "id": "stop_words",
+      "category": "paraphrase",
+      "question": "Why are words like 'the' and 'of' thrown away before indexing?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 2,
+        "vector": null,
+        "hybrid": 3,
+        "hybrid_rerank": null
+      }
+    },
+    {
+      "id": "lossy_index",
+      "category": "paraphrase",
+      "question": "Which kind of text index can report rows that do not really match, so each one must be double-checked?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": null,
+        "vector": null,
+        "hybrid": 5,
+        "hybrid_rerank": 2
+      }
+    },
+    {
+      "id": "made_up_weather",
+      "category": "paraphrase",
+      "question": "Why might an AI model invent today's forecast when it has no way to look things up?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": null,
+        "vector": 4,
+        "hybrid": null,
+        "hybrid_rerank": null
+      }
+    },
+    {
+      "id": "model_runs_code",
+      "category": "paraphrase",
+      "question": "Can a language model run a function all by itself?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": null,
+        "vector": 3,
+        "hybrid": null,
+        "hybrid_rerank": null
+      }
+    },
+    {
+      "id": "cheaper_vector_index",
+      "category": "paraphrase",
+      "question": "Which vector index is quicker to build and lighter on memory, but weaker at query time?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 1,
+        "vector": null,
+        "hybrid": 4,
+        "hybrid_rerank": 1
+      }
+    },
+    {
+      "id": "short_question_long_passage",
+      "category": "paraphrase",
+      "question": "My searches are a few words but the answers are long passages. What kind of semantic search is that?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 3,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid_rerank": 1
+      }
+    },
+    {
+      "id": "why_not_score_everything",
+      "category": "paraphrase",
+      "question": "Why not judge every document in the collection with the most accurate model?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 3,
+        "vector": null,
+        "hybrid": 1,
+        "hybrid_rerank": 1
+      }
+    },
+    {
+      "id": "after_the_action",
+      "category": "paraphrase",
+      "question": "Once a digital butler gets the result of something it did, where does that result go?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": null,
+        "vector": null,
+        "hybrid": 2,
+        "hybrid_rerank": 2
+      }
+    },
+    {
+      "id": "blocking_cleanup",
+      "category": "paraphrase",
+      "question": "Which cleanup command wins back the most disk space but runs far slower?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 2,
+        "vector": null,
+        "hybrid": 3,
+        "hybrid_rerank": 2
+      }
+    },
+    {
+      "id": "approximate_index",
+      "category": "similar_docs",
+      "question": "What changes about query results after adding one of pgvector's approximate indexes?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 3,
+        "vector": 4,
+        "hybrid": 2,
+        "hybrid_rerank": 1
+      }
+    },
+    {
+      "id": "literal_match_weakness",
+      "category": "similar_docs",
+      "question": "What does matching literal words miss that searching by meaning catches?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 2,
+        "vector": 3,
+        "hybrid": 5,
+        "hybrid_rerank": 4
+      }
+    },
+    {
+      "id": "preferred_text_index",
+      "category": "similar_docs",
+      "question": "Which index type does PostgreSQL prefer for full-text search?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": null,
+        "vector": null,
+        "hybrid": null,
+        "hybrid_rerank": 5
+      }
+    },
+    {
+      "id": "faster_gin_build",
+      "category": "similar_docs",
+      "question": "Which setting would you raise to make building a GIN text index faster?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": null,
+        "vector": 2,
+        "hybrid": 5,
+        "hybrid_rerank": 2
+      }
+    },
+    {
+      "id": "closeness_ranking",
+      "category": "similar_docs",
+      "question": "Which ranking function rewards query words that appear close together?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid_rerank": 1
+      }
+    },
+    {
+      "id": "two_stage_search",
+      "category": "two_passages",
+      "question": "What are the two stages of retrieve and re-rank, and which kind of model does each use?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 4,
+        "vector": 3,
+        "hybrid": 2,
+        "hybrid_rerank": 3
+      }
+    },
+    {
+      "id": "agent_loop",
+      "category": "two_passages",
+      "question": "What three steps does an agent repeat, and what programming construct is that compared to?",
+      "ranks": {
+        "keyword_all_words": null,
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid_rerank": 1
+      }
+    },
+    {
+      "id": "agent_two_parts",
+      "category": "two_passages",
+      "question": "What are the two main parts of an agent and what does each do?",
+      "ranks": {
+        "keyword_all_words": 1,
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid_rerank": 1
+      }
+    }
+  ]
+}

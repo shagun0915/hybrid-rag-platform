@@ -18,7 +18,7 @@ from sqlalchemy.exc import DBAPIError
 from app.core.config import settings
 from app.core.database import init_db
 from app.core.security import security_headers_middleware
-from app.api import health, documents, query
+from app.api import health, documents, query, evaluation
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +76,7 @@ async def database_unavailable(request: Request, exc: Exception):
 app.include_router(health.router)
 app.include_router(documents.router)
 app.include_router(query.router)
+app.include_router(evaluation.router)
 
 
 @app.get("/")

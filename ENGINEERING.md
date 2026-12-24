@@ -160,25 +160,37 @@ failure produces. **Fixed** — the try/except now wraps the whole
 pipeline, so any LLM-related failure anywhere in `/query` behaves
 consistently.
 
-**Latest full run (local configuration, `openai/gpt-oss-120b`):** 10 of 11
-passed with no cases failing to run; Recall@K 0.90, MRR 0.75, keyword
-coverage 0.85, judge pass rate 0.80. The one failure, `visa_visanet`,
-expected a `test.txt` that isn't in the current corpus, and has since been
-replaced with the VAMP acronym case (not yet part of a full run). The judge also
-rejected the SonarQube answer for adding Qualys, which is in the resume's
-tools list but not in the expected answer. The judge is the same model
-that writes the answers, so read its score with that in mind.
+**The current dataset** has 30 questions written from the documents in
+`eval_corpus/` before any were run: 8 exact, 10 paraphrased, 5 across
+look-alike documents, 3 needing two passages, and 4 unanswerable. Each
+answerable case quotes the passage that holds its answer. An end-to-end
+run on it is pending.
+
+The numbers elsewhere in this file come from an earlier set of 11 questions
+about different documents. That set was chosen from answers that had
+already passed manual testing, which flattered it.
 
 **Running it on Groq's free tier:** this key allows 100 requests/day and
-8,000 tokens/minute for `gpt-oss-120b`. The default 15s pause between
-cases is too short for that; the run above used 40s.
+8,000 tokens/minute for `gpt-oss-120b`. A full run needs most of a day's
+requests, and the default 15s pause between cases is too short.
 
-**Honest scope note:** 11 hand-verified questions, not the 100-300 a
-production suite would have — a deliberate choice for a solo one-week
-build. Every question is traced to content this system has already
-returned correctly during manual testing, so the ground truth itself is
-verified, not guessed. The harness scales to any dataset size without
-code changes.
+---
+
+### Retrieval comparison
+
+```bash
+docker compose exec api python -m app.services.evaluation.retrieval_comparison
+```
+
+Scores each search layer with no LLM calls and writes
+`reports/retrieval_comparison.json` (shown on the scorecard page). A
+question counts when the quoted evidence appears in the top 5.
+
+On 152 chunks, out of 26 answerable questions: the old all-words keyword
+search found 1, vector 18, keyword 19, hybrid 22, hybrid with reranking 22
+(MRR 0.57 to 0.61). Paraphrases are where it still misses: for "Can a
+language model run a function all by itself?" only vector search found the
+passage, and fusion dropped it from the top 5.
 
 ---
 

@@ -42,15 +42,17 @@ engineering project rather than a demo:
 - **Agentic query reformulation** — if the top result isn't confident
   enough, the LLM rewrites the query and retries, capped at a hard
   maximum so a genuinely unanswerable question can't loop forever.
-- **Real evaluation** — an 11-question golden dataset, run against the
+- **Real evaluation** — a 30-question golden dataset, run against the
   live system, measuring Recall@K, MRR, keyword coverage, LLM-as-judge
   correctness, and correct abstention — not eyeballed spot checks.
 - **Swappable LLM provider** — Ollama (free, local), Groq (free, cloud),
   or Claude (paid, cloud) behind one interface, a one-line `.env` change
   to switch.
-- **A demo UI** at `/ui` — watch the actual retrieval trace (hybrid
-  search candidates, query variants, rerank scores, reformulation) as it
-  happens, not just read about it.
+- **A demo UI** at `/ui` — see vector and keyword results side by side,
+  how they merge, and how reranking reorders them. Click a citation to
+  read the excerpt behind it.
+- **A scorecard** at `/ui/scorecard.html` — the latest eval run and the
+  retrieval comparison below, in the app.
 
 ## Architecture
 
@@ -91,6 +93,28 @@ syncing two systems, no eventual-consistency gap between what the vector
 store thinks exists and what actually does. It's also what let hybrid
 search be nearly free to add — the lexical half is just Postgres
 full-text search on the same table, no second database to stand up.
+
+## Does each layer earn its place?
+
+30 questions written from the text of 14 public documentation pages
+(`eval_corpus/`) before any were run. 26 have an answer; the table shows
+how often the passage holding it reaches the top 5, with no language model
+involved:
+
+| Method | Found | MRR |
+|---|---|---|
+| Keyword, every word required (an earlier bug) | 1/26 | 0.04 |
+| Vector only | 18/26 | 0.50 |
+| Keyword only | 19/26 | 0.54 |
+| Hybrid (vector + keyword) | 22/26 | 0.57 |
+| Hybrid + reranking | 22/26 | **0.61** |
+
+Combining the two searches finds more than either alone. Reranking finds
+no more, but puts the answer a little nearer the top. Four questions are
+still missed, mostly ones worded very differently from the source. An
+earlier 10-question set on other documents told a different story (hybrid
+did worse than keyword alone), so read these as facts about a corpus, not
+general laws.
 
 ## Security
 
@@ -200,8 +224,8 @@ required, so they run in under a second.
 
 ## Evaluation
 
-An 11-question golden dataset, run end to end against the live system,
-not eyeballed spot checks:
+A 30-question golden dataset: exact figures, paraphrases, look-alike
+passages, two-passage answers, and four questions nothing answers.
 
 ```bash
 docker compose exec api python -m app.services.evaluation.run_eval
@@ -211,12 +235,8 @@ docker compose exec api python -m app.services.evaluation.run_eval
 separate LLM call assessing semantic correctness, using the same model as
 the answerer), and correct-abstention rate.
 
-**Latest full run (local configuration):** 10 of 11 cases passed, document
-Recall@K 0.90, keyword coverage 0.85, judge pass rate 0.80. The live demo
-runs a leaner config, so these numbers don't describe it directly. The judge caught a real scoring gap on its
-first live run — a technically keyword-complete answer that was actually
-substantively thin. Full methodology, including a wrong theory caught
-and corrected mid-investigation, in
+An end-to-end run with the judge on this set is pending; the search
+comparison above is complete. Methodology and earlier findings are in
 [ENGINEERING.md](ENGINEERING.md#evaluation).
 
 ## Deployment

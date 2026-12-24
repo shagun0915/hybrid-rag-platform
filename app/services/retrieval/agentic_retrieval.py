@@ -55,14 +55,19 @@ def _summarize_candidates(candidates: list[dict]) -> list[dict]:
     by hybrid search at all, or was it retrieved but reranked out? Those
     are different problems with different fixes, and the old attempts
     log (candidate *count* only) couldn't distinguish between them."""
-    return [
-        {
+    summaries = []
+    for c in candidates:
+        summary = {
             "filename": c["filename"],
             "chunk_index": c["chunk_index"],
             "fusion_score": c.get("fusion_score"),
         }
-        for c in candidates
-    ]
+        # Where it ranked in each half of hybrid search, when known.
+        for key in ("vector_rank", "keyword_rank"):
+            if key in c:
+                summary[key] = c[key]
+        summaries.append(summary)
+    return summaries
 
 
 async def agentic_retrieve(db, question: str) -> dict:
@@ -93,6 +98,16 @@ async def agentic_retrieve(db, question: str) -> dict:
                 # retrieval trace, not just in server logs.
                 "query_variants": expansion_result["queries_used"],
                 "per_variant_results": expansion_result["per_variant"],
+                "vector_results": expansion_result["vector_results"],
+                "keyword_results": expansion_result["keyword_results"],
+                "reranked": [
+                    {
+                        "filename": c["filename"],
+                        "chunk_index": c["chunk_index"],
+                        "rerank_score": c.get("rerank_score"),
+                    }
+                    for c in reranked
+                ],
             }
         )
 
