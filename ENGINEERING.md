@@ -704,6 +704,8 @@ moving to the next:
 - **v2 follow-up (eval rerun after a model change, three bugs found)** — Running the suite after moving to `openai/gpt-oss-120b` surfaced: keyword coverage failing on the model's typographic spaces and hyphens (fixed with Unicode normalisation), a hard-coded rate-limit message quoting the wrong limits (now reports the provider's own), and keyword search ANDing every query term so it often returned nothing (now ORs them). See Known Limitations.
 - **v2 follow-up (the second memory restart, measured this time)** — Uploading a set of documentation pages to the live site got the instance restarted again. The earlier fix (a cap on concurrent requests) had not measured memory. Measured locally: the app plus both models sat at about 480 MB after scoring five passages in one batch, and embedding an 11-chunk page in one batch peaked at 715 MB, on a 512 MB server. Scoring and embedding one item at a time brings the same work to 427 MB with no change in results. Uploads and questions also had separate caps, so one of each could run together; they now share one. These are ARM Docker measurements, so the live figures will differ somewhat.
 
+- **v2 follow-up (keeping the database awake)** — The free Supabase project pauses after about a week idle, which broke the live demo twice. `.github/workflows/keep-alive.yml` now asks the live site for its document list once a day and fails, emailing the owner, if the database does not answer.
+
 ---
 
 [← Back to README](README.md)

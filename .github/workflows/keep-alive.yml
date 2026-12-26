@@ -1,0 +1,33 @@
+# Supabase pauses a free project after about a week without activity, which
+# took the live demo down twice. Once a day this asks the site for its
+# document list, which runs a real query against the database. If the query
+# fails, the run fails and GitHub emails the repository owner.
+#
+# Note: GitHub switches off scheduled workflows in a public repository after
+# 60 days with no repository activity, and emails a warning first.
+name: Keep the demo database awake
+
+on:
+  schedule:
+    - cron: "23 4 * * *" # daily, 09:53 India time
+  workflow_dispatch: # or run it by hand from the Actions tab
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Query the database through the live site
+        run: |
+          url=https://hybrid-rag-platform.onrender.com/documents
+          # A sleeping free instance can take a minute or so to wake.
+          for attempt in 1 2 3 4 5; do
+            code=$(curl -s -m 120 -o /dev/null -w "%{http_code}" "$url" || true)
+            if [ "$code" = 200 ]; then echo "Database answered on attempt $attempt"; exit 0; fi
+            echo "Attempt $attempt: HTTP $code"
+            sleep 30
+          done
+          echo "::error::The database did not answer. Check whether the Supabase project is paused."
+          exit 1
