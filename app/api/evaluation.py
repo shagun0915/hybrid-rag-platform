@@ -33,6 +33,8 @@ def summarize_report(report: dict) -> dict:
         "total": len(cases),
         "completed": len(ran),
         "passed": sum(1 for c in ran if c["passed"]),
+        "config": report.get("config"),
+        "rescored": report.get("rescored"),
         "cases": cases,
     }
 

@@ -162,8 +162,22 @@ consistently.
 **The current dataset** has 30 questions written from the documents in
 `eval_corpus/` before any were run: 8 exact, 10 paraphrased, 5 across
 look-alike documents, 3 needing two passages, and 4 unanswerable. Each
-answerable case quotes the passage that holds its answer. An end-to-end
-run on it is pending.
+answerable case quotes the passage that holds its answer.
+
+**Run of 2026-12-24** (local; one search attempt, 20 candidates, 5 sent to
+the model, semantic chunking; answers by `gpt-oss-120b`, judge
+`gpt-oss-20b` so the model does not grade itself): as first scored, 23 of
+29 cases that ran passed; one had not run for lack of quota. Reading the
+failures showed faults in the scoring, not the system: "32 000" not
+matching "32,000", refusals worded in ways the list did not cover, and two
+correct answers drawn from a different document that says the same thing.
+After fixing those rules, `rescore.py` re-applied them to the saved answers
+and the missing case was run: **28 of 30**, judge 24 of 26, document recall
+0.96. Both numbers are kept because the rules changed after the results
+were seen. The two real failures (why stop words are dropped, why a model
+invents a forecast) are paraphrases where the explaining passage was not
+retrieved. One false pass remains: the `plainto_tsquery` question passes
+the automatic checks, but the model did not answer it and the judge says so.
 
 The numbers elsewhere in this file come from an earlier set of 11 questions
 about different documents. That set was chosen from answers that had

@@ -70,8 +70,9 @@ function latestRun(run){
   if(!run) return '<section class="panel"><p class="note">No evaluation run saved yet.</p></section>';
   return `<section class="panel">
     <h2>Latest end-to-end run</h2>
-    <p class="sub">${day(run.timestamp)} · full pipeline including answer generation, local configuration. The live demo runs a leaner one.
-      The judge is a second call to the same model that writes the answers.</p>
+    <p class="sub">${day(run.timestamp)} · full pipeline including answer generation, run locally. The live demo runs a leaner configuration.
+      ${run.config ? `Answers by ${escapeHtml(run.config.answer_model)}, judged by ${escapeHtml(run.config.judge_model)}; ${run.config.retrieval_attempts} search attempt, ${run.config.candidates} candidates.` : ''}
+      ${run.rescored ? `The pass rule was corrected after the run: ${run.rescored.passed_before} cases passed under the first version.` : ''}</p>
     <div class="scroll"><table>
       <tr><th>Case</th><th>Passed</th><th>Document found</th><th>Keywords</th><th>Judge</th><th>Attempts</th></tr>
       ${run.cases.map(c => `<tr><td>${escapeHtml(c.question || c.id)}</td>${c.failed_to_run ? '<td colspan="5" class="no">did not run</td>' :

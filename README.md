@@ -235,8 +235,22 @@ docker compose exec api python -m app.services.evaluation.run_eval
 separate LLM call assessing semantic correctness, using the same model as
 the answerer), and correct-abstention rate.
 
-An end-to-end run with the judge on this set is pending; the search
-comparison above is complete. Methodology and earlier findings are in
+**Latest run (local, one search attempt per question):**
+
+| Measure | Result |
+|---|---|
+| Cases passed | 28 of 30 |
+| Approved by the judge (`gpt-oss-20b`, answers by `gpt-oss-120b`) | 24 of 26 |
+| Right document retrieved | 0.96 |
+
+The pass rule was corrected after reading the failures: as first written it
+passed 23 of 29 cases that ran. The faults were in the scoring (number
+formats, unrecognised refusals, two answers stated in more than one
+document), and the saved answers were re-scored without re-running them.
+The two real misses are questions worded very differently from the source.
+It doesn't describe the live demo exactly, which runs a leaner search.
+
+Methodology and earlier findings are in
 [ENGINEERING.md](ENGINEERING.md#evaluation).
 
 ## Deployment

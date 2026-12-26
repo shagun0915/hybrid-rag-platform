@@ -105,3 +105,24 @@ def test_keyword_coverage_still_fails_when_keyword_really_absent():
 def test_abstention_tolerates_curly_apostrophe():
     from app.services.evaluation.metrics import is_correct_abstention
     assert is_correct_abstention("I don\u2019t have enough information to answer.")
+
+
+# --- scoring rules found wrong on the 30-case run ------------------------
+
+def test_keyword_coverage_ignores_thousands_separator_style():
+    assert keyword_coverage("roughly 32\u202f000 tokens", ["32,000"]) == 1.0
+    assert keyword_coverage("weights 0.1, 0.4 and 100 items", ["0.1", "0.4"]) == 1.0
+
+
+def test_abstention_recognises_cannot_provide():
+    from app.services.evaluation.metrics import is_correct_abstention
+    assert is_correct_abstention("I cannot provide the answer from this context.")
+
+
+def test_score_answer_accepts_other_documents_that_say_the_same():
+    from app.services.evaluation.run_eval import score_answer
+    case = {"expected_source_document": "a.md", "also_accepted_documents": ["b.md"],
+            "expected_answer_keywords": ["text"]}
+    scored = score_answer(case, "only text", ["c.md", "b.md"])
+    assert scored["passed"] and scored["reciprocal_rank"] == 0.5
+    assert not score_answer(case, "only text", ["c.md"])["passed"]

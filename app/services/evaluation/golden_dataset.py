@@ -13,6 +13,7 @@ Each answerable case:
   the source), similar_docs (several documents cover nearby ground), or
   two_passages (the answer needs two places)
 - expected_source_document: filename that should appear in the sources
+- also_accepted_documents: other documents that state the same answer
 - evidence: the quoted passage(s) that hold the answer. A list of groups:
   every group must be found, and any one quote within a group counts.
   Used to score retrieval at passage level.
@@ -212,6 +213,7 @@ GOLDEN_DATASET = [
         "category": "paraphrase",
         "question": "Can a language model run a function all by itself?",
         "expected_source_document": "agents-course-tools.md",
+        "also_accepted_documents": ["agents-course-what-are-agents.md"],
         "evidence": [
             [
                 "no way to call tools on their own"
@@ -317,6 +319,7 @@ GOLDEN_DATASET = [
         "category": "similar_docs",
         "question": "What does matching literal words miss that searching by meaning catches?",
         "expected_source_document": "sentence-transformers-retrieve-rerank.md",
+        "also_accepted_documents": ["sentence-transformers-semantic-search.md"],
         "evidence": [
             [
                 "will not recognize synonyms, acronyms or spelling variations",

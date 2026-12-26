@@ -126,37 +126,42 @@ async def run_case(client: httpx.AsyncClient, case: dict) -> dict:
 
     if case.get("unanswerable"):
         result["type"] = "unanswerable"
-        result["correct_abstention"] = is_correct_abstention(answer)
-        result["passed"] = result["correct_abstention"]
     else:
-        expected_doc = case["expected_source_document"]
-        expected_keywords = case["expected_answer_keywords"]
-        recall = recall_at_k(retrieved_filenames, expected_doc)
-        rr = reciprocal_rank(retrieved_filenames, expected_doc)
-        kw_cov = keyword_coverage(answer, expected_keywords)
-
-        # LLM-as-judge — a second, complementary signal alongside
-        # keyword coverage, not a replacement. See llm_judge.py's
-        # docstring for why both are kept and reported side by side.
+        # LLM-as-judge — a second, complementary signal alongside keyword
+        # coverage, not a replacement. See llm_judge.py's docstring.
         judge_result = await judge_answer(
             question=case["question"],
             answer=answer,
             expected_answer_summary=case.get("expected_answer_summary", ""),
         )
-
         result["type"] = "answerable"
-        result["expected_source_document"] = expected_doc
-        result["retrieval_recall"] = recall
-        result["reciprocal_rank"] = rr
-        result["keyword_coverage"] = kw_cov
+        result["expected_source_document"] = case["expected_source_document"]
         result["llm_judge_correct"] = judge_result["correct"]
         result["llm_judge_reasoning"] = judge_result["reasoning"]
-        # A case "passes" if the right document was retrieved AND the
-        # answer contains at least half the expected keywords — a
-        # deliberately simple bar, not a rigorous correctness proof.
-        result["passed"] = recall and kw_cov >= 0.5
+    result.update(score_answer(case, answer, retrieved_filenames))
 
     return result
+
+
+def score_answer(case: dict, answer: str, retrieved_filenames: list[str]) -> dict:
+    """The checks that need no LLM, in one place so a saved report can be
+    re-scored (see rescore.py) by exactly the same rules as a live run.
+    `also_accepted_documents` lists other documents that state the same
+    answer, for cases where the corpus says it more than once."""
+    if case.get("unanswerable"):
+        abstained = is_correct_abstention(answer)
+        return {"correct_abstention": abstained, "passed": abstained}
+    accepted = [case["expected_source_document"], *case.get("also_accepted_documents", [])]
+    recall = any(recall_at_k(retrieved_filenames, doc) for doc in accepted)
+    coverage = keyword_coverage(answer, case["expected_answer_keywords"])
+    return {
+        "retrieval_recall": recall,
+        "reciprocal_rank": max(reciprocal_rank(retrieved_filenames, doc) for doc in accepted),
+        "keyword_coverage": coverage,
+        # Deliberately a simple bar: an accepted document was retrieved and
+        # the answer has at least half the expected keywords.
+        "passed": recall and coverage >= 0.5,
+    }
 
 
 def print_report(results: list[dict]) -> None:

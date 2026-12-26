@@ -63,7 +63,10 @@ def normalize_for_match(text: str) -> str:
     narrow no-break spaces into plain spaces), fold typographic dashes
     and quotes to ASCII, and collapse runs of whitespace."""
     text = unicodedata.normalize("NFKC", text).translate(_CHAR_FOLD)
-    return re.sub(r"\s+", " ", text).lower().strip()
+    text = re.sub(r"\s+", " ", text)
+    # "32,000", "32 000" and "32000" are the same number.
+    text = re.sub(r"(?<=\d)[, ](?=\d{3}(?!\d))", "", text)
+    return text.lower().strip()
 
 
 def keyword_coverage(answer: str, expected_keywords: list[str]) -> float:
@@ -86,6 +89,12 @@ ABSTENTION_PHRASES = [
     "does not contain",
     "insufficient",
     "unable to answer",
+    "cannot provide",
+    "can't provide",
+    "do not include the answer",
+    "does not include the answer",
+    "do not state",
+    "does not state",
 ]
 
 

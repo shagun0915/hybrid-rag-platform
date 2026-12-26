@@ -13,6 +13,7 @@ of provider details, just "give me text back."
 """
 
 import asyncio
+import re
 
 import httpx
 
@@ -83,12 +84,15 @@ def describe_rate_limit(response_text: str, headers) -> str:
     """Human-readable 429 explanation built from what the provider
     actually said (which limit, which model, how long to wait), not a
     hard-coded guess about the plan's limits."""
-    detail = response_text[:300]
+    detail = response_text
     try:
         import json
-        detail = json.loads(response_text)["error"]["message"][:300]
+        detail = json.loads(response_text)["error"]["message"]
     except Exception:
         pass
+    # This reaches anonymous visitors, and the provider's message names the
+    # account's organisation ID.
+    detail = re.sub(r"\s*in organization `?org_[A-Za-z0-9]+`?", "", detail)[:300]
     wait = retry_after_seconds(headers)
     hint = f" Retry after ~{int(wait)}s." if wait is not None else ""
     return f"Groq rate limit reached: {detail}{hint}"

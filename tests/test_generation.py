@@ -55,3 +55,10 @@ def test_describe_rate_limit_uses_providers_own_message():
 def test_describe_rate_limit_falls_back_to_raw_text():
     from app.services.generation.llm_client import describe_rate_limit
     assert "upstream said no" in describe_rate_limit("upstream said no", {})
+
+
+def test_describe_rate_limit_hides_the_organisation_id():
+    from app.services.generation.llm_client import describe_rate_limit
+    body = '{"error": {"message": "Rate limit reached for model `m` in organization `org_abc123XYZ` on requests per day"}}'
+    msg = describe_rate_limit(body, {})
+    assert "org_" not in msg and "on requests per day" in msg
