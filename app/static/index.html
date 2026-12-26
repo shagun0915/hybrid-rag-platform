@@ -10,6 +10,8 @@
 <style>
   .ask{display:flex;gap:10px}
   .ask textarea{flex:1;min-width:0;min-height:52px;resize:vertical;font:15px var(--sans);color:var(--ink);background:var(--sunken);border:1px solid var(--line);border-radius:8px;padding:13px}
+  .scope{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:11px;font:12px var(--mono);color:var(--soft)}
+  .scope select{flex:0 1 420px;min-width:0;font:12px var(--mono);color:var(--ink);background:var(--sunken);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
   .chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}
   .chip{font:12px var(--mono);background:transparent;border:1px solid var(--line);color:var(--soft);border-radius:20px;padding:5px 11px;cursor:pointer}
   .chip:hover{border-color:var(--teal);color:var(--teal)}
@@ -81,6 +83,10 @@
       <textarea id="question" maxlength="2000" aria-label="Question" placeholder="What does an agent repeat until its goal is met?"></textarea>
       <button class="primary" id="askBtn">Ask</button>
     </div>
+    <div class="scope"><label for="scope">Search in</label>
+      <select id="scope"><option value="">All documents</option></select>
+      <label for="mode">using</label>
+      <select id="mode"><option value="hybrid">Hybrid search</option><option value="vector">Vector only</option><option value="keyword">Keyword only</option></select></div>
     <div class="chips" id="chips"></div>
     <div class="pipeline" id="pipeline">
       <div class="stage">Embed question</div><div class="stage">Vector + keyword search</div>
@@ -117,6 +123,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
+let askedMode = 'hybrid'; // search type of the answer on screen
 const THRESHOLD = 0.5; // mirrors the backend's MIN_RERANK_SCORE
 const SAMPLES = [
   'Which vector index builds faster and uses less memory?',
@@ -149,17 +156,19 @@ async function ask(){
   if($('askBtn').disabled) return;
   const question = $('question').value.trim();
   if(!question) return fail('askStatus', 'Type a question first.');
+  const mode = $('mode').value;
   $('askBtn').disabled = true;
   $('answerPanel').hidden = $('tracePanel').hidden = true;
   $('askStatus').innerHTML = '<p class="note">Working… the free hosting tier can take 30–50 seconds, longer if it was asleep.</p>';
   setStages('busy');
   try{
-    const res = await fetch('/query', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({question})});
+    const res = await fetch('/query', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({question, document_id: $('scope').value || null, search_type: $('mode').value})});
     const data = await res.json().catch(() => ({}));
     if(!res.ok){ setStages('idle'); fail('askStatus', data.detail || 'Something went wrong. Try again in a moment.'); }
     else{
       $('askStatus').innerHTML = '';
       setStages('done');
+      askedMode = mode;
       renderAnswer(data);
       renderTrace(data.retrieval_debug ? data.retrieval_debug.attempts : []);
       $('answerPanel').hidden = $('tracePanel').hidden = false;
@@ -197,8 +206,8 @@ function hit(c, delay, detail, extra){
   return `<div class="hit" data-key="${escapeHtml(keyOf(c))}" style="animation-delay:${delay}ms" title="${escapeHtml(c.filename)}">
     <b>${escapeHtml(c.filename)}</b><small><span>chunk ${c.chunk_index}</span><span>${detail}</span></small>${extra || ''}</div>`;
 }
-function lane(cls, title, items){
-  return `<div class="lane ${cls}"><h3>${title}</h3>${items.join('') || '<p class="note">No matches.</p>'}</div>`;
+function lane(cls, title, items, empty = 'No matches.'){
+  return `<div class="lane ${cls}"><h3>${title}</h3>${items.join('') || `<p class="note">${empty}</p>`}</div>`;
 }
 
 function renderTrace(attempts){
@@ -216,8 +225,8 @@ function renderTrace(attempts){
           <span class="pill ${ok ? 'ready' : ''}">${ok ? 'confident' : 'low confidence'}</span></div>
       </div>
       <div class="lanes">
-        ${lane('v', 'Vector (meaning)', (a.vector_results || []).slice(0, 5).map((c, i) => hit(c, i * 70, '#' + (i + 1))))}
-        ${lane('k', 'Keyword (words)', (a.keyword_results || []).slice(0, 5).map((c, i) => hit(c, 250 + i * 70, '#' + (i + 1))))}
+        ${lane('v', 'Vector (meaning)', (a.vector_results || []).slice(0, 5).map((c, i) => hit(c, i * 70, '#' + (i + 1))), askedMode === 'keyword' ? 'Not used.' : undefined)}
+        ${lane('k', 'Keyword (words)', (a.keyword_results || []).slice(0, 5).map((c, i) => hit(c, 250 + i * 70, '#' + (i + 1))), askedMode === 'vector' ? 'Not used.' : undefined)}
         ${lane('f', 'Merged', merged.slice(0, 5).map((c, i) => hit(c, 600 + i * 70,
           (c.vector_rank ? `<span class="tag-v">v${c.vector_rank}</span> ` : '') + (c.keyword_rank ? `<span class="tag-k">k${c.keyword_rank}</span>` : ''))))}
         ${lane('r', 'Reranked', (a.reranked || []).map((c, i) => {
@@ -246,6 +255,11 @@ async function loadDocuments(){
       return;
     }
     const docs = await res.json();
+    const chosen = $('scope').value;
+    $('scope').innerHTML = '<option value="">All documents</option>' + docs.filter(d => d.status === 'ready')
+      .map(d => `<option value="${escapeHtml(d.document_id)}">${escapeHtml(d.filename)}</option>`).join('');
+    // Keep the choice across reloads of the list, unless that file was removed.
+    $('scope').value = docs.some(d => d.document_id === chosen) ? chosen : '';
     el.innerHTML = docs.map(d => `<div class="doc">
       <span class="name">${escapeHtml(d.filename)}</span>
       <span class="meta">${d.chunk_count ?? 0} chunks</span>

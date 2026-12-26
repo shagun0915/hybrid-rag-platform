@@ -16,6 +16,8 @@ returning it — mostly for human readability when inspecting results, not
 because the math requires it.
 """
 
+import uuid
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +25,7 @@ from app.models.document import Chunk, Document
 
 
 async def vector_search(
-    db: AsyncSession, query_embedding: list[float], top_k: int
+    db: AsyncSession, query_embedding: list[float], top_k: int, document_id: uuid.UUID | None = None
 ) -> list[dict]:
     distance = Chunk.embedding.cosine_distance(query_embedding).label("distance")
 
@@ -33,6 +35,8 @@ async def vector_search(
         .order_by(distance)
         .limit(top_k)
     )
+    if document_id is not None:
+        stmt = stmt.where(Chunk.document_id == document_id)
 
     result = await db.execute(stmt)
     rows = result.all()

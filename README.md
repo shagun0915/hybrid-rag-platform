@@ -50,7 +50,7 @@ engineering project rather than a demo:
   to switch.
 - **A demo UI** at `/ui` — see vector and keyword results side by side,
   how they merge, and how reranking reorders them. Click a citation to
-  read the excerpt behind it.
+  read the excerpt behind it, or limit the search to one document or one half of hybrid search.
 - **A scorecard** at `/ui/scorecard.html` — the latest eval run and the
   retrieval comparison below, in the app.
 

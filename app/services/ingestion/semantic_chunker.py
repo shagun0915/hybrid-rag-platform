@@ -84,6 +84,7 @@ def _group_sentences(
     threshold: float,
     max_words: int,
     min_words: int,
+    overlap_sentences: int = 0,
 ) -> list[str]:
     """Pure grouping logic, deliberately separated from the embedding
     call above — this is what makes it fully unit-testable with fake
@@ -92,7 +93,7 @@ def _group_sentences(
     if not sentences:
         return []
 
-    chunks: list[str] = []
+    groups: list[list[str]] = []
     current = [sentences[0]]
     current_word_count = len(sentences[0].split())
 
@@ -105,16 +106,19 @@ def _group_sentences(
         would_exceed_max = (current_word_count + sentence_word_count) > max_words
 
         if would_exceed_max or (topic_shift and not below_min_size):
-            chunks.append(" ".join(current))
+            groups.append(current)
             current = [sentences[i]]
             current_word_count = sentence_word_count
         else:
             current.append(sentences[i])
             current_word_count += sentence_word_count
 
-    if current:
-        chunks.append(" ".join(current))
+    groups.append(current)
 
+    chunks = []
+    for n, group in enumerate(groups):
+        carried = groups[n - 1][-overlap_sentences:] if n and overlap_sentences > 0 else []
+        chunks.append(" ".join(carried + group))
     return chunks
 
 
@@ -137,4 +141,5 @@ async def semantic_chunk_text(text: str) -> list[str]:
         threshold=settings.semantic_similarity_threshold,
         max_words=settings.semantic_chunk_max_words,
         min_words=settings.semantic_chunk_min_words,
+        overlap_sentences=settings.semantic_chunk_overlap_sentences,
     )

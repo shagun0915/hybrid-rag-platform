@@ -15,6 +15,9 @@ agentic, not just a fixed pipeline — the system decides whether to retry
 based on the outcome of its own previous step.
 """
 
+import uuid
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +28,7 @@ from app.core.database import get_db
 from app.core.rate_limit import rate_limit
 from app.core.redact import redact_contacts
 from app.services.retrieval.agentic_retrieval import agentic_retrieve
+from app.services.retrieval.context import select_context
 from app.services.generation.answer import generate_answer, MissingAPIKeyError
 
 router = APIRouter(prefix="/query", tags=["query"])
@@ -32,6 +36,10 @@ router = APIRouter(prefix="/query", tags=["query"])
 
 class QueryRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=2000)
+    # Metadata filter: search only this document. Omit to search all.
+    document_id: uuid.UUID | None = None
+    # Which half of hybrid search to run; "hybrid" runs both.
+    search_type: Literal["hybrid", "vector", "keyword"] = "hybrid"
 
 
 def _preview(content: str) -> str:
@@ -58,8 +66,12 @@ async def query(request: QueryRequest, db: AsyncSession = Depends(get_db)):
     # app/core/concurrency.py.
     try:
         async with limit_concurrency("heavy", settings.max_concurrent_heavy_requests):
-            retrieval_result = await agentic_retrieve(db, request.question)
-            chunks = retrieval_result["chunks"]
+            retrieval_result = await agentic_retrieve(
+                db, request.question, document_id=request.document_id, search_type=request.search_type
+            )
+            chunks = select_context(
+                retrieval_result["chunks"], settings.min_source_score, settings.max_context_words
+            )
             answer = await generate_answer(request.question, chunks)
     except MissingAPIKeyError as exc:
         raise HTTPException(status_code=500, detail=str(exc))

@@ -25,6 +25,8 @@ GIN-indexed tsvector column would be. Fine for a project at this stage;
 worth flagging as a known scaling limitation, not a hidden one.
 """
 
+import uuid
+
 from sqlalchemy import select, func, cast, Text
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,7 +34,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.document import Chunk, Document
 
 
-async def keyword_search(db: AsyncSession, query_text: str, top_k: int) -> list[dict]:
+async def keyword_search(
+    db: AsyncSession, query_text: str, top_k: int, document_id: uuid.UUID | None = None
+) -> list[dict]:
     tsvector = func.to_tsvector("english", Chunk.content)
     # plainto_tsquery ANDs every term, so a natural-language question only
     # matches a chunk that contains ALL of its words ("much", "enable",
@@ -57,6 +61,8 @@ async def keyword_search(db: AsyncSession, query_text: str, top_k: int) -> list[
         .order_by(rank.desc())
         .limit(top_k)
     )
+    if document_id is not None:
+        stmt = stmt.where(Chunk.document_id == document_id)
 
     result = await db.execute(stmt)
     rows = result.all()

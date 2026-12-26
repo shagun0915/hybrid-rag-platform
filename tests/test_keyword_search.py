@@ -34,3 +34,18 @@ async def test_lexical_query_joins_terms_with_or():
     assert "replace(CAST(plainto_tsquery(" in sql
     assert "AS TSQUERY" in sql
     assert {"&", "|"} <= {v for v in compiled.params.values() if isinstance(v, str)}
+
+
+@pytest.mark.asyncio
+async def test_document_filter_is_added_to_the_query_only_when_asked():
+    import uuid
+
+    db = _CapturingSession()
+    await keyword_search(db, "revenue", top_k=5)
+    assert "chunks.document_id =" not in str(db.statement.compile(dialect=postgresql.dialect())).split("WHERE")[1]
+
+    wanted = uuid.uuid4()
+    await keyword_search(db, "revenue", top_k=5, document_id=wanted)
+    compiled = db.statement.compile(dialect=postgresql.dialect())
+    assert "chunks.document_id =" in str(compiled).split("WHERE")[1]
+    assert wanted in compiled.params.values()

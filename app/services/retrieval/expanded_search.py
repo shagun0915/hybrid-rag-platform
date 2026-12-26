@@ -22,7 +22,7 @@ from app.services.retrieval.hybrid_search import hybrid_search, reciprocal_rank_
 from app.services.retrieval.query_expansion import expand_query
 
 
-async def expanded_hybrid_search(db, question: str, top_k: int) -> dict:
+async def expanded_hybrid_search(db, question: str, top_k: int, document_id=None, search_type: str = "hybrid") -> dict:
     if settings.query_expansion_enabled:
         queries = await expand_query(question, settings.query_expansion_variants)
     else:
@@ -38,6 +38,7 @@ async def expanded_hybrid_search(db, question: str, top_k: int) -> dict:
         candidates = await hybrid_search(
             db, query_text, query_vector, top_k=top_k,
             trace=literal_trace if not per_variant else None,
+            document_id=document_id, search_type=search_type,
         )
         per_variant.append({"query": query_text, "candidates_found": len(candidates)})
         ranked_lists.append(candidates)

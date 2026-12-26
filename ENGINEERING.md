@@ -35,6 +35,9 @@ Every tunable lives in `.env` (copy from `.env.example`):
 | `SEMANTIC_CHUNK_MIN_WORDS` | `50` | Safety floor so bullet-heavy documents don't fragment into tiny chunks |
 | `RETRIEVAL_TOP_K` | `10` | Candidates retrieved before reranking |
 | `RERANK_TOP_N` | `5` | Final chunks sent to the LLM after reranking |
+| `SEMANTIC_CHUNK_OVERLAP_SENTENCES` | `0` | Sentences repeated from the previous semantic chunk |
+| `MIN_SOURCE_SCORE` | `0` | Drop excerpts the reranker scores lower (best one always kept) |
+| `MAX_CONTEXT_WORDS` | `0` | Word budget for excerpts sent to the model; 0 = no limit |
 | `RRF_K` | `60` | Reciprocal Rank Fusion constant (standard default) |
 | `MAX_RETRIEVAL_ATTEMPTS` | `2` | Hard cap on the agentic retry loop |
 | `MIN_RERANK_SCORE` | `0.5` | Confidence threshold that stops the retry loop early |
@@ -204,6 +207,30 @@ search found 1, vector 18, keyword 19, hybrid 22, hybrid with reranking 22
 (MRR 0.57 to 0.61). Paraphrases are where it still misses: for "Can a
 language model run a function all by itself?" only vector search found the
 passage, and fusion dropped it from the top 5.
+
+### Tried and not adopted
+
+Both measured on the 26 answerable questions with no LLM calls.
+
+- **Weighting the two searches.** Shares from all-vector to all-keyword:
+  the equal split was as good as any with 20 candidates (22 of 26). With 5,
+  favouring keyword gained one question, too little to trust when tuning on
+  the questions used to score.
+- **Diversity reordering (MMR).** One more answer with 10 candidates
+  (22 against 21), two to four fewer with 20. The two-passage questions it
+  was meant to help already scored 3 of 3.
+
+- **A score cutoff** (`MIN_SOURCE_SCORE`). Every level lost answers: 22 of
+  26 with none, 20 at 0.001, 18 at 0.5.
+- **Overlap between semantic chunks**
+  (`SEMANTIC_CHUNK_OVERLAP_SENTENCES`). One or two sentences dropped
+  hybrid plus reranking from 22 to 20 and 19.
+- **A word budget** (`MAX_CONTEXT_WORDS`). 1,000 words kept all 22 while
+  sending about a sixth less text; 700 lost two. Useful under a
+  tokens-per-minute limit, but the right number depends on chunk size.
+
+All three are settings that default to off. The number of candidates
+mattered far more than any of them.
 
 ---
 

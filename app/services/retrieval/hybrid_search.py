@@ -62,15 +62,18 @@ def _compact(results: list[dict], limit: int = 8) -> list[dict]:
 
 
 async def hybrid_search(
-    db, query_text: str, query_embedding: list[float], top_k: int, trace: dict | None = None
+    db, query_text: str, query_embedding: list[float], top_k: int, trace: dict | None = None,
+    document_id=None, search_type: str = "hybrid",
 ) -> list[dict]:
     # Overfetch each individual list before fusing — a chunk that's
     # borderline-relevant in both vector and keyword search can still
     # rank highly once fused, even if it wasn't in either list's top few.
     overfetch = top_k * 2
 
-    vector_results = await vector_search(db, query_embedding, top_k=overfetch)
-    keyword_results = await keyword_search(db, query_text, top_k=overfetch)
+    vector_results = [] if search_type == "keyword" else await vector_search(
+        db, query_embedding, top_k=overfetch, document_id=document_id)
+    keyword_results = [] if search_type == "vector" else await keyword_search(
+        db, query_text, top_k=overfetch, document_id=document_id)
 
     fused = reciprocal_rank_fusion(
         [vector_results, keyword_results], k=settings.rrf_k

@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     # Retrieval defaults (also configurable, not hard-coded — Day 4+)
     retrieval_top_k: int = 10
     rerank_top_n: int = 5
+    # Two limits on what reaches the LLM, both off by default (see
+    # app/services/retrieval/context.py). The best excerpt is always kept.
+    min_source_score: float = 0.0  # drop excerpts the reranker scores lower
+    max_context_words: int = 0  # total words across excerpts; 0 = no limit
     rrf_k: int = 60  # Reciprocal Rank Fusion constant — see hybrid_search.py
 
     # Chunking strategy — swappable, same pattern as LLM_PROVIDER.
@@ -68,6 +72,9 @@ class Settings(BaseSettings):
     semantic_similarity_threshold: float = 0.55
     semantic_chunk_max_words: int = 300
     semantic_chunk_min_words: int = 50
+    # Sentences repeated from the previous chunk, so a point that straddles
+    # a boundary stays readable. 0 = no overlap.
+    semantic_chunk_overlap_sentences: int = 0
 
     # Fixed-strategy chunk size — tunable per environment. Larger chunks
     # mean fewer total embedding calls per document, which matters on a

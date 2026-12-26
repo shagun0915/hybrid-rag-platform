@@ -70,14 +70,15 @@ def _summarize_candidates(candidates: list[dict]) -> list[dict]:
     return summaries
 
 
-async def agentic_retrieve(db, question: str) -> dict:
+async def agentic_retrieve(db, question: str, document_id=None, search_type: str = "hybrid") -> dict:
     current_query = question
     reranked: list[dict] = []
     attempts_log: list[dict] = []
 
     for attempt in range(1, settings.max_retrieval_attempts + 1):
         expansion_result = await expanded_hybrid_search(
-            db, current_query, top_k=settings.retrieval_top_k
+            db, current_query, top_k=settings.retrieval_top_k, document_id=document_id,
+            search_type=search_type
         )
         candidates = expansion_result["candidates"]
         reranked = await rerank(current_query, candidates, top_n=settings.rerank_top_n)
